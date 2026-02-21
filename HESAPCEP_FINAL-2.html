@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HesapCep - Kişisel Finans Yönetimi</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+        * { font-family: 'Inter', sans-serif; }
+        
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --success: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --info: #3b82f6;
+        }
+        
+        .gradient-bg { background: linear-gradient(135deg, var(--primary) 0%, #8b5cf6 100%); }
+        .glass { background: rgba(255, 255, 255, 0.1); backdrop-filter: blur(10px); }
+        .dark .glass { background: rgba(0, 0, 0, 0.2); }
+        
+        @keyframes slideIn { from { transform: translateX(100%); } to { transform: translateX(0); } }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+        
+        .animate-slide { animation: slideIn 0.3s ease; }
+        .animate-fade { animation: fadeIn 0.5s ease; }
+        .animate-pulse { animation: pulse 2s infinite; }
+        
+        .sidebar { transition: transform 0.3s ease; }
+        @media (max-width: 768px) {
+            .sidebar { transform: translateX(-100%); }
+            .sidebar.active { transform: translateX(0); }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 dark:bg-gray-900">
+    
+    <!-- TOAST NOTIFICATION -->
+    <div id="toast" class="fixed top-4 right-4 z-50 hidden">
+        <div class="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-4 min-w-[300px] animate-slide">
+            <div class="flex items-start gap-3">
+                <div id="toastIcon" class="text-2xl"></div>
+                <div class="flex-1">
+                    <div id="toastTitle" class="font-semibold text-gray-900 dark:text-white"></div>
+                    <div id="toastMessage" class="text-sm text-gray-600 dark:text-gray-400 mt-1"></div>
+                </div>
+                <button onclick="hideToast()" class="text-gray-400 hover:text-gray-600">✕</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- AUTH SCREEN -->
+    <div id="authScreen" class="min-h-screen gradient-bg flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl p-8 w-full max-w-md animate-fade">
+            <div class="text-center mb-8">
+                <div class="text-5xl mb-4">💰</div>
+                <h1 class="text-4xl font-black text-transparent bg-clip-text gradient-bg">HesapCep</h1>
+                <p class="text-gray-600 dark:text-gray-400 mt-2">Kişisel Finans Yönetimi</p>
+            </div>
+            
+            <div id="authAlert" class="mb-4"></div>
+            
+            <!-- LOGIN FORM -->
+            <div id="loginForm">
+                <input type="email" id="loginEmail" placeholder="Email" class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white mb-3">
+                <input type="password" id="loginPassword" placeholder="Şifre" class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white mb-4">
+                <button onclick="login()" class="w-full gradient-bg text-white py-3 rounded-lg font-semibold hover:opacity-90 transition mb-2">Giriş Yap</button>
+                <button onclick="showRegister()" class="w-full bg-gray-200 dark:bg-gray-700 text-gray-900 dark:text-white py-3 rounded-lg font-semibold hover:bg-gray-300 transition">Kayıt Ol</button>
+                <div class="mt-4 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg text-sm">
+                    <strong>🔑 Demo:</strong> admin@hesapcep.com / 123456
+                </div>
+            </div>
+            
+            <!-- REGISTER FORM -->
+            <div id="registerForm" class="hidden">
+                <input type="text" id="registerName" placeholder="Ad Soyad" class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white mb-3">
+                <input type="email" id="registerEmail" placeholder="Email" class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white mb-3">
+                <input type="password" id="registerPassword" placeholder="Şifre" class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white mb-3">
+                <input type="password" id="registerPassword2" placeholder="Şifre Tekrar" class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white mb-4">
+                <button onclick="register()" class="w-full gradient-bg text-white py-3 rounded-lg font-semibold hover:opacity-90 transition mb-2">Kayıt Ol</button>
+                <button onclick="showLogin()" class="w-full bg-gray-200 dark:bg-gray-700 text-gray-900 dark:text-white py-3 rounded-lg font-semibold hover:bg-gray-300 transition">Giriş Sayfası</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN APP -->
+    <div id="mainApp" class="hidden min-h-screen">
+        <!-- SIDEBAR -->
+        <div id="sidebar" class="sidebar fixed top-0 left-0 h-full w-64 bg-white dark:bg-gray-800 shadow-xl z-40">
+            <div class="p-6">
+                <div class="flex items-center gap-3 mb-8">
+                    <div class="text-3xl">💰</div>
+                    <div class="text-2xl font-black text-transparent bg-clip-text gradient-bg">HesapCep</div>
+                </div>
+                
+                <nav class="space-y-2">
+                    <a onclick="showSection('dashboard')" class="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer transition nav-item active">
+                        <span class="text-xl">📊</span>
+                        <span class="font-semibold">Dashboard</span>
+                    </a>
+                    <a onclick="showSection('borc')" class="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer transition nav-item">
+                        <span class="text-xl">💸</span>
+                        <span class="font-semibold">Borçlar</span>
+                    </a>
+                    <a onclick="showSection('gelir-gider')" class="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer transition nav-item">
+                        <span class="text-xl">💵</span>
+                        <span class="font-semibold">Gelir-Gider</span>
+                    </a>
+                    <a onclick="showSection('butce')" class="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer transition nav-item">
+                        <span class="text-xl">🎯</span>
+                        <span class="font-semibold">Bütçe</span>
+                    </a>
+                    <a onclick="showSection('raporlar')" class="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer transition nav-item">
+                        <span class="text-xl">📈</span>
+                        <span class="font-semibold">Raporlar</span>
+                    </a>
+                    <a onclick="showSection('hatirlatici')" class="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer transition nav-item">
+                        <span class="text-xl">🔔</span>
+                        <span class="font-semibold">Hatırlatıcılar</span>
+                    </a>
+                    <a onclick="showSection('ayarlar')" class="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer transition nav-item">
+                        <span class="text-xl">⚙️</span>
+                        <span class="font-semibold">Ayarlar</span>
+                    </a>
+                </nav>
+            </div>
+            
+            <div class="absolute bottom-0 w-full p-6 border-t border-gray-200 dark:border-gray-700">
+                <button onclick="logout()" class="w-full bg-red-500 text-white py-2 rounded-lg font-semibold hover:bg-red-600 transition">
+                    Çıkış Yap
+                </button>
+            </div>
+        </div>
+
+        <!-- MAIN CONTENT -->
+        <div class="ml-0 md:ml-64">
+            <!-- HEADER -->
+            <div class="bg-white dark:bg-gray-800 shadow-sm">
+                <div class="px-4 py-4 flex justify-between items-center">
+                    <div class="flex items-center gap-4">
+                        <button onclick="toggleSidebar()" class="md:hidden text-2xl">☰</button>
+                        <div>
+                            <h2 class="text-2xl font-bold text-gray-900 dark:text-white" id="pageTitle">Dashboard</h2>
+                            <p class="text-sm text-gray-600 dark:text-gray-400">Hoş geldiniz, <span id="headerUserName">Kullanıcı</span></p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <button onclick="toggleTheme()" class="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700">
+                            <span id="themeIcon" class="text-2xl">🌙</span>
+                        </button>
+                        <div class="flex items-center gap-2 bg-gray-100 dark:bg-gray-700 px-4 py-2 rounded-lg">
+                            <select id="currencySelector" onchange="changeCurrency()" class="bg-transparent border-none text-sm font-semibold">
+                                <option value="TRY">₺ TRY</option>
+                                <option value="USD">$ USD</option>
+                                <option value="EUR">€ EUR</option>
+                                <option value="GBP">£ GBP</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CONTENT -->
+            <div class="p-4 md:p-6">
+                <!-- DASHBOARD SECTION -->
+                <div id="section-dashboard" class="section-content">
+                    <!-- Stats Cards -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+                        <div class="bg-gradient-to-br from-green-500 to-green-600 text-white p-6 rounded-xl shadow-lg">
+                            <div class="text-3xl mb-2">💰</div>
+                            <div class="text-sm opacity-90">Toplam Alacak</div>
+                            <div class="text-3xl font-bold mt-2" id="dashTotalAlacak">0 ₺</div>
+                        </div>
+                        <div class="bg-gradient-to-br from-red-500 to-red-600 text-white p-6 rounded-xl shadow-lg">
+                            <div class="text-3xl mb-2">💸</div>
+                            <div class="text-sm opacity-90">Toplam Borç</div>
+                            <div class="text-3xl font-bold mt-2" id="dashTotalBorc">0 ₺</div>
+                        </div>
+                        <div class="bg-gradient-to-br from-blue-500 to-blue-600 text-white p-6 rounded-xl shadow-lg">
+                            <div class="text-3xl mb-2">💵</div>
+                            <div class="text-sm opacity-90">Net Durum</div>
+                            <div class="text-3xl font-bold mt-2" id="dashNetDurum">0 ₺</div>
+                        </div>
+                        <div class="bg-gradient-to-br from-purple-500 to-purple-600 text-white p-6 rounded-xl shadow-lg">
+                            <div class="text-3xl mb-2">📊</div>
+                            <div class="text-sm opacity-90">Bu Ay Harcama</div>
+                            <div class="text-3xl font-bold mt-2" id="dashMonthExpense">0 ₺</div>
+                        </div>
+                    </div>
+
+                    <!-- Quick Add -->
+                    <div class="bg-white dark:bg-gray-800 p-6 rounded-xl shadow-lg mb-6">
+                        <h3 class="text-lg font-bold mb-4">⚡ Hızlı İşlem</h3>
+                        <div class="flex gap-3">
+                            <input type="text" id="quickAddInput" placeholder='Örn: "Ahmet\'e 500 TL verdim" veya "Market 250 TL"' 
+                                   class="flex-1 px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+                                   onkeydown="if(event.key==='Enter') quickAdd()">
+                            <button onclick="quickAdd()" class="gradient-bg text-white px-6 py-3 rounded-lg font-semibold hover:opacity-90">
+                                Ekle
+                            </button>
+                        </div>
+                        <div class="mt-3 text-sm text-gray-600 dark:text-gray-400">
+                            💡 İpucu: "Ahmet'e 500 verdim", "Market 250", "Maaş 15000 aldım" gibi yazabilirsiniz
+                        </div>
+                    </div>
+
+                    <!-- Recent Transactions -->
+                    <div class="bg-white dark:bg-gray-800 p-6 rounded-xl shadow-lg">
+                        <h3 class="text-lg font-bold mb-4">📋 Son İşlemler</h3>
+                        <div id="recentTransactions"></div>
+                    </div>
+                </div>
+
+                <!-- BORC SECTION -->
+                <div id="section-borc" class="section-content hidden">
+                    <div class="bg-white dark:bg-gray-800 p-6 rounded-xl shadow-lg">
+                        <div class="flex justify-between items-center mb-6">
+                            <h3 class="text-xl font-bold">💸 Borç Yönetimi</h3>
+                            <button onclick="openBorcModal()" class="gradient-bg text-white px-4 py-2 rounded-lg">+ Yeni Borç</button>
+                        </div>
+                        <div id="borcList"></div>
+                    </div>
+                </div>
+
+                <!-- Other sections will be added similarly -->
+                <div id="section-gelir-gider" class="section-content hidden">
+                    <h3 class="text-xl font-bold mb-4">💵 Gelir-Gider Takibi</h3>
+                    <p>Gelir-Gider modülü geliştirilecek...</p>
+                </div>
+
+                <div id="section-butce" class="section-content hidden">
+                    <h3 class="text-xl font-bold mb-4">🎯 Bütçe Planlama</h3>
+                    <p>Bütçe modülü geliştirilecek...</p>
+                </div>
+
+                <div id="section-raporlar" class="section-content hidden">
+                    <h3 class="text-xl font-bold mb-4">📈 Raporlar</h3>
+                    <div class="bg-white dark:bg-gray-800 p-6 rounded-xl shadow-lg">
+                        <canvas id="mainChart" height="100"></canvas>
+                    </div>
+                </div>
+
+                <div id="section-hatirlatici" class="section-content hidden">
+                    <h3 class="text-xl font-bold mb-4">🔔 Hatırlatıcılar</h3>
+                    <p>Hatırlatıcı modülü geliştirilecek...</p>
+                </div>
+
+                <div id="section-ayarlar" class="section-content hidden">
+                    <h3 class="text-xl font-bold mb-4">⚙️ Ayarlar</h3>
+                    <div class="bg-white dark:bg-gray-800 p-6 rounded-xl shadow-lg">
+                        <h4 class="font-bold mb-3">Kullanıcı Bilgileri</h4>
+                        <div class="space-y-3">
+                            <input type="text" id="settingsName" placeholder="Ad Soyad" class="w-full px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white">
+                            <input type="email" id="settingsEmail" placeholder="Email" class="w-full px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white">
+                            <button onclick="saveSettings()" class="gradient-bg text-white px-6 py-2 rounded-lg">Kaydet</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // GLOBAL STATE
+        let currentUser = null;
+        let currentCurrency = 'TRY';
+        let currentSection = 'dashboard';
+        
+        const currencySymbols = { 'TRY': '₺', 'USD': '$', 'EUR': '€', 'GBP': '£' };
+        
+        // INIT
+        function init() {
+            if (!localStorage.getItem('users')) localStorage.setItem('users', JSON.stringify([]));
+            if (!localStorage.getItem('transactions')) localStorage.setItem('transactions', JSON.stringify({}));
+            if (!localStorage.getItem('debts')) localStorage.setItem('debts', JSON.stringify({}));
+            
+            const saved = localStorage.getItem('currentUser');
+            if (saved) {
+                currentUser = JSON.parse(saved);
+                showMainApp();
+            }
+        }
+        
+        // AUTH
+        function showRegister() {
+            document.getElementById('loginForm').classList.add('hidden');
+            document.getElementById('registerForm').classList.remove('hidden');
+        }
+        
+        function showLogin() {
+            document.getElementById('registerForm').classList.add('hidden');
+            document.getElementById('loginForm').classList.remove('hidden');
+        }
+        
+        function register() {
+            const name = document.getElementById('registerName').value.trim();
+            const email = document.getElementById('registerEmail').value.trim().toLowerCase();
+            const pass = document.getElementById('registerPassword').value;
+            const pass2 = document.getElementById('registerPassword2').value;
+            
+            if (!name || !email || !pass) return showAuthAlert('Tüm alanları doldurun!', 'error');
+            if (pass !== pass2) return showAuthAlert('Şifreler eşleşmiyor!', 'error');
+            if (pass.length < 6) return showAuthAlert('Şifre en az 6 karakter olmalı!', 'error');
+            
+            const users = JSON.parse(localStorage.getItem('users'));
+            if (users.find(u => u.email === email)) return showAuthAlert('Bu email kayıtlı!', 'error');
+            
+            const user = { id: Date.now().toString(), name, email, password: btoa(pass), createdAt: new Date().toISOString() };
+            users.push(user);
+            localStorage.setItem('users', JSON.stringify(users));
+            
+            showAuthAlert('Kayıt başarılı! Giriş yapabilirsiniz.', 'success');
+            setTimeout(showLogin, 1500);
+        }
+        
+        function login() {
+            const email = document.getElementById('loginEmail').value.trim().toLowerCase();
+            const pass = document.getElementById('loginPassword').value;
+            
+            // Demo admin
+            if (email === 'admin@hesapcep.com' && pass === '123456') {
+                currentUser = { id: 'admin', name: 'Admin', email, createdAt: new Date().toISOString() };
+                localStorage.setItem('currentUser', JSON.stringify(currentUser));
+                showMainApp();
+                return;
+            }
+            
+            if (!email || !pass) return showAuthAlert('Email ve şifre girin!', 'error');
+            
+            const users = JSON.parse(localStorage.getItem('users'));
+            const user = users.find(u => u.email === email && u.password === btoa(pass));
+            
+            if (!user) return showAuthAlert('Email veya şifre hatalı!', 'error');
+            
+            currentUser = user;
+            localStorage.setItem('currentUser', JSON.stringify(currentUser));
+            showMainApp();
+        }
+        
+        function logout() {
+            if (confirm('Çıkış yapmak istediğinize emin misiniz?')) {
+                currentUser = null;
+                localStorage.removeItem('currentUser');
+                document.getElementById('authScreen').classList.remove('hidden');
+                document.getElementById('mainApp').classList.add('hidden');
+            }
+        }
+        
+        function showMainApp() {
+            document.getElementById('authScreen').classList.add('hidden');
+            document.getElementById('mainApp').classList.remove('hidden');
+            document.getElementById('headerUserName').textContent = currentUser.name;
+            loadDashboard();
+        }
+        
+        // DASHBOARD
+        function loadDashboard() {
+            const transactions = getAllTransactions();
+            
+            let totalAlacak = 0, totalBorc = 0;
+            const people = {};
+            
+            transactions.forEach(tx => {
+                if (!people[tx.personName]) people[tx.personName] = { verildi: 0, alindi: 0 };
+                if (tx.type === 'verildi') people[tx.personName].verildi += tx.amount;
+                else people[tx.personName].alindi += tx.amount;
+            });
+            
+            Object.values(people).forEach(p => {
+                const balance = p.verildi - p.alindi;
+                if (balance > 0) totalAlacak += balance;
+                else totalBorc += Math.abs(balance);
+            });
+            
+            document.getElementById('dashTotalAlacak').textContent = formatCurrency(totalAlacak);
+            document.getElementById('dashTotalBorc').textContent = formatCurrency(totalBorc);
+            document.getElementById('dashNetDurum').textContent = formatCurrency(totalAlacak - totalBorc);
+            
+            loadRecentTransactions();
+        }
+        
+        function loadRecentTransactions() {
+            const transactions = getAllTransactions().slice(-10).reverse();
+            const container = document.getElementById('recentTransactions');
+            
+            if (!transactions.length) {
+                container.innerHTML = '<p class="text-gray-500 text-center py-8">Henüz işlem yok</p>';
+                return;
+            }
+            
+            container.innerHTML = transactions.map(tx => `
+                <div class="flex justify-between items-center p-4 border-b border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700">
+                    <div>
+                        <div class="font-semibold">${tx.personName || 'Genel'}</div>
+                        <div class="text-sm text-gray-500">${new Date(tx.date).toLocaleDateString('tr-TR')}</div>
+                    </div>
+                    <div class="text-lg font-bold ${tx.type === 'verildi' ? 'text-red-500' : 'text-green-500'}">
+                        ${tx.type === 'verildi' ? '-' : '+'}${formatCurrency(tx.amount)}
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        // QUICK ADD (NLP)
+        function quickAdd() {
+            const input = document.getElementById('quickAddInput').value.trim();
+            if (!input) return showToast('Hata', 'Lütfen bir işlem girin!', '❌');
+            
+            const parsed = parseInput(input);
+            if (!parsed) return showToast('Anlaşılamadı', 'Örnek: "Ahmet\'e 500 verdim" veya "Market 250"', '⚠️');
+            
+            addTransaction(parsed);
+            document.getElementById('quickAddInput').value = '';
+            loadDashboard();
+        }
+        
+        function parseInput(input) {
+            input = input.toLowerCase();
+            
+            const amountMatch = input.match(/(\d+(?:[.,]\d+)?)/);
+            if (!amountMatch) return null;
+            const amount = parseFloat(amountMatch[1].replace(',', '.'));
+            
+            let personName = null;
+            const namePatterns = [
+                /(.+?)(?:'e|'a|ya|ye)\s+\d+/i,
+                /(.+?)(?:'den|'dan|'ten|'tan)\s+\d+/i,
+                /(\w+(?:\s+\w+)*)\s+\d+/
+            ];
+            
+            for (const pattern of namePatterns) {
+                const match = input.match(pattern);
+                if (match) {
+                    personName = match[1].trim().replace(/'(e|a|ya|ye|den|dan|ten|tan|nin|nın|in|ın)$/i, '');
+                    break;
+                }
+            }
+            
+            if (!personName) return null;
+            personName = personName.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+            
+            const type = (input.includes('verdim') || input.includes('borç')) ? 'verildi' : 'alindi';
+            
+            return { personName, amount, type };
+        }
+        
+        function addTransaction(data) {
+            const allTx = JSON.parse(localStorage.getItem('transactions'));
+            if (!allTx[currentUser.id]) allTx[currentUser.id] = [];
+            
+            const tx = {
+                id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
+                personName: data.personName,
+                amount: data.amount,
+                type: data.type,
+                date: new Date().toISOString(),
+                currency: currentCurrency
+            };
+            
+            allTx[currentUser.id].push(tx);
+            localStorage.setItem('transactions', JSON.stringify(allTx));
+            
+            showToast('Başarılı!', `${data.personName} - ${formatCurrency(data.amount)} ${data.type === 'verildi' ? 'borç verdiniz' : 'borç aldınız'}`, '✓');
+        }
+        
+        function getAllTransactions() {
+            const all = JSON.parse(localStorage.getItem('transactions'));
+            return all[currentUser.id] || [];
+        }
+        
+        // HELPERS
+        function formatCurrency(amount) {
+            return `${amount.toFixed(2)} ${currencySymbols[currentCurrency]}`;
+        }
+        
+        function changeCurrency() {
+            currentCurrency = document.getElementById('currencySelector').value;
+            loadDashboard();
+        }
+        
+        function showSection(section) {
+            document.querySelectorAll('.section-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`section-${section}`).classList.remove('hidden');
+            
+            document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active', 'gradient-bg', 'text-white'));
+            event.target.closest('.nav-item').classList.add('active', 'gradient-bg', 'text-white');
+            
+            currentSection = section;
+            const titles = {
+                'dashboard': 'Dashboard',
+                'borc': 'Borçlar',
+                'gelir-gider': 'Gelir-Gider',
+                'butce': 'Bütçe',
+                'raporlar': 'Raporlar',
+                'hatirlatici': 'Hatırlatıcılar',
+                'ayarlar': 'Ayarlar'
+            };
+            document.getElementById('pageTitle').textContent = titles[section];
+            
+            if (section === 'raporlar') updateChart();
+        }
+        
+        function updateChart() {
+            const canvas = document.getElementById('mainChart');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            
+            if (window.myChart) window.myChart.destroy();
+            
+            window.myChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz'],
+                    datasets: [{
+                        label: 'Gelir',
+                        data: [12000, 15000, 13000, 17000, 14000, 18000],
+                        borderColor: 'rgb(16, 185, 129)',
+                        backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                    }, {
+                        label: 'Gider',
+                        data: [8000, 10000, 9000, 11000, 10000, 12000],
+                        borderColor: 'rgb(239, 68, 68)',
+                        backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+        }
+        
+        function toggleTheme() {
+            document.documentElement.classList.toggle('dark');
+            document.getElementById('themeIcon').textContent = document.documentElement.classList.contains('dark') ? '☀️' : '🌙';
+        }
+        
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('active');
+        }
+        
+        function showToast(title, message, icon) {
+            document.getElementById('toastIcon').textContent = icon;
+            document.getElementById('toastTitle').textContent = title;
+            document.getElementById('toastMessage').textContent = message;
+            document.getElementById('toast').classList.remove('hidden');
+            setTimeout(() => document.getElementById('toast').classList.add('hidden'), 3000);
+        }
+        
+        function hideToast() {
+            document.getElementById('toast').classList.add('hidden');
+        }
+        
+        function showAuthAlert(msg, type) {
+            const colors = { error: 'bg-red-100 border-red-500 text-red-700', success: 'bg-green-100 border-green-500 text-green-700' };
+            document.getElementById('authAlert').innerHTML = `<div class="${colors[type]} border-l-4 p-4 rounded animate-fade">${msg}</div>`;
+            setTimeout(() => document.getElementById('authAlert').innerHTML = '', 5000);
+        }
+        
+        init();
+    </script>
+</body>
+</html>
